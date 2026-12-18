@@ -1,12 +1,12 @@
 # Calorie Snap
 
-Snap a photo of your meal → AI (Claude) identifies each food and estimates calories, protein, carbs and fat → log it and track your daily intake.
+Snap a photo of your meal → AI (Gemini, Grok or Claude) identifies each food and estimates calories, protein, carbs and fat → log it and track your daily intake.
 
 - **App:** static site on GitHub Pages (`index.html`, `app.js`), installable on iPhone/Android (Add to Home Screen).
-- **API:** Cloudflare Worker (`worker/`) that holds the Anthropic API key and stores your log in Workers KV, so it syncs across devices.
+- **API:** Cloudflare Worker (`worker/`) that holds the AI API key and stores your log in Workers KV, so it syncs across devices.
 
 ```
-iPhone (GitHub Pages)  ──HTTPS + app token──►  Cloudflare Worker  ──►  Anthropic API (vision)
+iPhone (GitHub Pages)  ──HTTPS + app token──►  Cloudflare Worker  ──►  Gemini / Grok / Claude (vision)
                                                        │
                                                        └──►  Workers KV (meal log, goal)
 ```
@@ -40,7 +40,7 @@ Settings → Secrets and variables → Actions → New repository secret:
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | Cloudflare → My Profile → API Tokens → template **Edit Cloudflare Workers** |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID |
-| `ANTHROPIC_API_KEY` | https://console.anthropic.com → API Keys |
+| `AI_API_KEY` | Gemini: https://aistudio.google.com/apikey (free tier) · Grok: https://console.x.ai · Claude: https://console.anthropic.com |
 | `APP_TOKEN` | Any long random string, e.g. `openssl rand -hex 24` |
 
 Then Actions → **Deploy API (Cloudflare Worker)** → Run workflow. It prints the Worker URL
@@ -61,7 +61,8 @@ Site: `https://mdrasel0.github.io/calorie-snap/`
 `worker/wrangler.toml`:
 
 - `ALLOWED_ORIGINS` — sites allowed to call the API (CORS)
-- `MODEL` — Claude model (`claude-sonnet-5-5` default; `claude-haiku-5-5` is cheaper)
+- `PROVIDER` — `gemini` (default, has a free tier), `xai` (Grok) or `anthropic` (Claude). `AI_API_KEY` must be a key for that provider.
+- `MODEL` — optional override. Defaults: `gemini-3.8-flash`, `grok-4.7`, `claude-sonnet-5-5`
 
 ## API
 
@@ -80,7 +81,7 @@ All routes need `Authorization: Bearer <APP_TOKEN>`.
 
 ```bash
 cd worker
-echo 'ANTHROPIC_API_KEY=sk-ant-...' > .dev.vars
+echo 'AI_API_KEY=your-gemini-key' > .dev.vars
 echo 'APP_TOKEN=dev' >> .dev.vars
 npx wrangler dev            # API on http://localhost:8787
 # in another terminal, from repo root:

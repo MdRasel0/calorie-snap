@@ -19,8 +19,8 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
           secrets: |
-            ANTHROPIC_API_KEY
+            AI_API_KEY
             APP_TOKEN
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
           APP_TOKEN: ${{ secrets.APP_TOKEN }}

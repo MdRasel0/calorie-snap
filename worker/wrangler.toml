@@ -5,7 +5,10 @@ compatibility_date = "2026-12-01"
 [vars]
 # Comma-separated list of sites allowed to call this API
 ALLOWED_ORIGINS = "https://mdrasel0.github.io"
-MODEL = "claude-sonnet-5-5"
+# AI provider: "gemini" (free tier), "xai" (Grok) or "anthropic" (Claude)
+PROVIDER = "gemini"
+# Optional: override the model, e.g. "gemini-3.6-flash", "grok-4.7", "claude-haiku-5-5"
+# MODEL = ""
 
 [[kv_namespaces]]
 binding = "LOGS"
@@ -16,5 +19,5 @@ id = "63a115ada2da48fea2812ced288408ad"
 enabled = true
 
 # Secrets (never commit): set with
-#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put AI_API_KEY   (Gemini / xAI / Anthropic key)
 #   npx wrangler secret put APP_TOKEN

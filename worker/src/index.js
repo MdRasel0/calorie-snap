@@ -1,5 +1,5 @@
 // Calorie Snap API — Cloudflare Worker
-// - POST /analyze      food photo -> calories/macros via Anthropic API (key stays here)
+// - POST /analyze      food photo -> calories/macros via Gemini / Grok / Claude (key stays here)
 // - GET  /log          full log { goal, days: { "YYYY-MM-DD": [entry] } }
 // - POST /log/entry    { date, entry }      add one meal
 // - DELETE /log/entry  { date, id }         remove one meal
@@ -66,38 +66,90 @@ function parseModelJson(text) {
   };
 }
 
+// ---- AI providers: PROVIDER = "gemini" (default) | "xai" (Grok) | "anthropic" (Claude) ----
+const DEFAULT_MODEL = { gemini: "gemini-3.8-flash", xai: "grok-4.7", anthropic: "claude-sonnet-5-5" };
+
+async function post(url, headers, payload) {
+  const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(payload) });
+  if (!res.ok) {
+    const detail = await res.text();
+    throw Object.assign(new Error(`${res.status} ${detail.slice(0, 400)}`), { status: res.status });
+  }
+  return res.json();
+}
+
+async function callModel(env, image, mediaType, prompt) {
+  const provider = (env.PROVIDER || "gemini").toLowerCase();
+  const model = env.MODEL || DEFAULT_MODEL[provider];
+  const key = env.AI_API_KEY;
+
+  if (provider === "gemini") {
+    const out = await post(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      { "x-goog-api-key": key },
+      {
+        contents: [{ role: "user", parts: [{ inline_data: { mime_type: mediaType, data: image } }, { text: prompt }] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
+      }
+    );
+    return (out.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  }
+
+  if (provider === "xai") {
+    const out = await post(
+      "https://api.x.ai/v1/chat/completions",
+      { Authorization: `Bearer ${key}` },
+      {
+        model,
+        temperature: 0.2,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image_url", image_url: { url: `data:${mediaType};base64,${image}`, detail: "high" } },
+            { type: "text", text: prompt },
+          ],
+        }],
+      }
+    );
+    return out.choices?.[0]?.message?.content || "";
+  }
+
+  if (provider === "anthropic") {
+    const out = await post(
+      "https://api.anthropic.com/v1/messages",
+      { "x-api-key": key, "anthropic-version": "2023-06-01" },
+      {
+        model,
+        max_tokens: 1500,
+        messages: [{
+          role: "user",
+          content: [
+            { type: "image", source: { type: "base64", media_type: mediaType, data: image } },
+            { type: "text", text: prompt },
+          ],
+        }],
+      }
+    );
+    return (out.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
+  }
+
+  throw new Error(`Unknown PROVIDER "${provider}"`);
+}
+
 async function analyze(req, env) {
   const body = await req.json().catch(() => null);
   if (!body || typeof body.image !== "string") return [{ error: "image (base64) is required" }, 400];
   if (body.image.length > MAX_IMAGE_B64) return [{ error: "Image too large" }, 413];
   const mediaType = ["image/jpeg", "image/png", "image/webp"].includes(body.mediaType) ? body.mediaType : "image/jpeg";
 
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": env.ANTHROPIC_API_KEY,
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      model: env.MODEL || "claude-sonnet-5-5",
-      max_tokens: 1500,
-      messages: [{
-        role: "user",
-        content: [
-          { type: "image", source: { type: "base64", media_type: mediaType, data: body.image } },
-          { type: "text", text: PROMPT(typeof body.note === "string" ? body.note : "") },
-        ],
-      }],
-    }),
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    console.log("anthropic error", res.status, detail.slice(0, 500));
-    return [{ error: res.status === 429 ? "AI is busy, try again in a moment" : "AI request failed" }, 502];
+  const note = typeof body.note === "string" ? body.note : "";
+  let text;
+  try {
+    text = await callModel(env, body.image, mediaType, PROMPT(note));
+  } catch (e) {
+    console.log("ai error", e.message);
+    return [{ error: e.status === 429 ? "AI is busy or free quota used up, try again later" : "AI request failed" }, 502];
   }
-  const out = await res.json();
-  const text = (out.content || []).filter((c) => c.type === "text").map((c) => c.text).join("");
   try {
     return [parseModelJson(text), 200];
   } catch {
