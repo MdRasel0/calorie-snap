@@ -10,7 +10,7 @@ MODEL = "claude-sonnet-5-5"
 [[kv_namespaces]]
 binding = "LOGS"
 # Replace with the id printed by: npx wrangler kv namespace create LOGS
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "63a115ada2da48fea2812ced288408ad"
 
 [observability]
 enabled = true
