@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calorie Snap</title>
+<meta name="description" content="AI calorie calculator: snap a photo of your meal, get calories and macros, and track your daily intake.">
+<meta name="theme-color" content="#e8432b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Calorie Snap">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#160b08);--ink:light-dark(#1a0f0c,#fbeee9);--mut:light-dark(#6d5a54,#c4aaa2);--red:#e8432b;--red2:light-dark(#fde3dd,#3a160f);--leaf:light-dark(#2f7d3a,#3f9a4b);--line:light-dark(#eadbd6,#3b2620);--card:light-dark(#fff,#21120e)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,.big{font-family:Rubik,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input{font:inherit;font-size:16px}
+button{min-height:44px;border-radius:12px;border:0;padding:0 18px;font-weight:600;cursor:pointer;color:inherit}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--leaf);outline-offset:2px}
+input[type=text],input[type=url],input[type=password],input[type=number]{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);color:var(--ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--red);color:#fff;padding:calc(18px + env(safe-area-inset-top)) 0 22px}
+header .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+header h1{font-size:clamp(32px,7vw,48px);font-weight:800}
+header p{margin:6px 0 0;opacity:.92;max-width:60ch}
+.hbtn{background:rgba(255,255,255,.2);color:#fff;flex:none}
+.sync{font-size:13px;opacity:.9;margin-top:6px}
+
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;padding-top:20px;padding-bottom:20px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.drop{display:grid;place-items:center;aspect-ratio:4/3;border:2px dashed var(--red);border-radius:20px;background:var(--red2);cursor:pointer;overflow:hidden;position:relative;text-align:center}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop .hint{padding:20px}
+.drop .hint b{display:block;font-family:Rubik,system-ui,sans-serif;font-size:22px;color:var(--red)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.row input{flex:1 1 220px}
+.go{background:var(--red);color:#fff;flex:1 1 160px}
+.go:disabled{opacity:.5}
+.ghost{background:var(--red2)}
+.status{color:var(--mut);margin-top:10px;min-height:1.5em}
+.err{color:var(--red);font-weight:600}
+
+.res{border:1px solid var(--line);border-radius:20px;padding:18px;background:var(--card)}
+.tot{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tot .big{font-size:clamp(44px,10vw,64px);font-weight:800;color:var(--red)}
+.mac{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.mac div{background:var(--red2);border-radius:12px;padding:8px 10px}
+.mac b{display:block;font-family:Rubik,system-ui,sans-serif;font-size:20px}
+.mac span{font-size:13px;color:var(--mut)}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0;border-top:1px solid var(--line)}
+.item .n{font-weight:600}
+.item .k{font-family:Rubik,system-ui,sans-serif;font-weight:800;font-size:20px;text-align:right}
+.item .d{font-size:13px;color:var(--mut)}
+.qty{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.qty button{min-height:36px;min-width:36px;padding:0;background:var(--red2)}
+.empty{color:var(--mut)}
+.note2{font-size:13px;color:var(--mut);margin-top:8px}
+.add{background:var(--leaf);color:#fff;width:100%;margin-top:12px}
+
+.log{background:var(--leaf);color:#fff;padding:22px 0 30px}
+.log .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.log .grid{grid-template-columns:minmax(0,1fr)}}
+.log h2{font-size:28px}
+.nav{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.nav button{background:rgba(255,255,255,.2);min-width:44px;padding:0 12px}
+.nav b{flex:1;text-align:center;font-family:Rubik,system-ui,sans-serif;font-size:18px}
+.bar{height:14px;background:rgba(255,255,255,.25);border-radius:9px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;background:#fff;width:0;transition:width .4s}
+.bar.over i{background:#ffd6cf}
+.dm{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;opacity:.95}
+.goal{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.goal input{width:110px;border:0}
+.ent{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.3)}
+.ent small{display:block;opacity:.8}
+.ent button{min-height:32px;padding:0 10px;background:rgba(255,255,255,.2);font-size:13px;margin-left:8px}
+.tabs{display:flex;gap:6px;margin:8px 0 12px}
+.tabs button{background:rgba(255,255,255,.18);min-height:36px;padding:0 14px}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--leaf)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.stats div{background:rgba(255,255,255,.15);border-radius:12px;padding:8px 10px}
+.stats b{display:block;font-family:Rubik,system-ui,sans-serif;font-size:22px}
+.stats span{font-size:13px;opacity:.85}
+.chart{position:relative;display:flex;align-items:flex-end;gap:3px;height:160px;border-bottom:1px solid rgba(255,255,255,.4)}
+.chart .c{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;cursor:pointer;border-radius:4px 4px 0 0}
+.chart .c i{display:block;background:#fff;border-radius:4px 4px 0 0;min-height:2px}
+.chart .c.over i{background:#ffb3a6}
+.chart .c.sel{outline:2px solid #fff;outline-offset:1px}
+.chart .gl{position:absolute;left:0;right:0;border-top:2px dashed rgba(255,255,255,.7);pointer-events:none}
+.chart .gl span{position:absolute;right:0;top:-20px;font-size:12px}
+.lab{display:flex;justify-content:space-between;font-size:12px;opacity:.85;margin-top:4px}
+.bk{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.bk button,.bk label{background:rgba(255,255,255,.2);display:inline-flex;align-items:center;min-height:44px;border-radius:12px;padding:0 16px;font-weight:600;cursor:pointer}
+.bk input{position:absolute;opacity:0;width:1px;height:1px}
+.disc{font-size:13px;opacity:.85;margin-top:16px}
+
+dialog{border:0;border-radius:20px;padding:20px;max-width:440px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+dialog h2{font-size:24px;margin-bottom:10px}
+dialog label{display:block;font-weight:600;margin-top:12px}
+dialog input{width:100%;margin-top:4px}
+dialog p{font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+
+<header><div class="wrap">
+  <div><h1>Calorie Snap</h1><p>Snap your plate. AI identifies each food and estimates calories and macros.</p><div class="sync" id="sync"></div></div>
+  <button class="hbtn" id="openSet" aria-label="Settings">Settings</button>
+</div></header>
+
+<div class="wrap main">
+<section>
+  <label class="drop" id="drop">
+    <input type="file" id="file" accept="image/*" aria-label="Food photo">
+    <span class="hint" id="hint"><b>Tap to take or choose a photo</b>Or drop an image here</span>
+  </label>
+  <div class="row"><input type="text" id="note" placeholder="Optional: e.g. 2 rotis, cooked in ghee" aria-label="Extra details"></div>
+  <div class="row">
+    <button class="go" id="go" disabled>Analyze calories</button>
+    <button class="ghost" id="clear">Clear</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+</section>
+
+<section class="res">
+  <h2 style="font-size:24px">Results</h2>
+  <p class="empty" id="empty">Your meal breakdown will appear here.</p>
+  <div id="out" hidden>
+    <div class="tot"><span class="big" id="total">0</span><span>kcal total</span></div>
+    <div class="mac" id="mac"></div>
+    <div id="items"></div>
+    <p class="note2" id="tip"></p>
+    <button class="add" id="add">Add to log</button>
+  </div>
+</section>
+</div>
+
+<section class="log"><div class="wrap grid">
+  <div>
+    <div class="nav"><button id="prev" aria-label="Previous day">‹</button><b id="dlabel">Today</b><button id="next" aria-label="Next day">›</button></div>
+    <h2><span id="dtotal">0</span> kcal</h2>
+    <div class="bar" id="dbar"><i id="fill"></i></div>
+    <div class="dm" id="dmac"></div>
+    <div class="goal"><label for="goal">Daily goal</label><input type="number" id="goal" inputmode="numeric" value="2000" min="500" max="8000"> kcal <span id="left"></span></div>
+    <div id="entries"></div>
+  </div>
+  <div>
+    <h2>Trends</h2>
+    <div class="tabs"><button data-r="7" aria-pressed="true">7 days</button><button data-r="30" aria-pressed="false">30 days</button></div>
+    <div class="stats" id="stats"></div>
+    <div class="chart" id="chart"></div>
+    <div class="lab" id="clab"></div>
+    <div class="bk">
+      <button id="export">Export backup</button>
+      <label>Import backup<input type="file" id="import" accept="application/json,.json"></label>
+    </div>
+    <p class="disc">AI estimates from photos can be off by 20–30%, especially for oil, sauces and hidden ingredients. Use as a guide.</p>
+  </div>
+</div></section>
+
+<dialog id="set">
+  <form method="dialog" id="setForm">
+    <h2>Settings</h2>
+    <p>Connect to your Calorie Snap API (Cloudflare Worker). Saved only on this device.</p>
+    <label for="api">API URL</label>
+    <input type="url" id="api" placeholder="https://calorie-snap-api.yourname.workers.dev" required>
+    <label for="tok">App token</label>
+    <input type="password" id="tok" autocomplete="current-password" required>
+    <div class="row"><button class="go" value="save">Save & sync</button><button class="ghost" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

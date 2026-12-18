@@ -1,0 +1,20 @@
+name = "calorie-snap-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Comma-separated list of sites allowed to call this API
+ALLOWED_ORIGINS = "https://mdrasel0.github.io"
+MODEL = "claude-sonnet-5-5"
+
+[[kv_namespaces]]
+binding = "LOGS"
+# Replace with the id printed by: npx wrangler kv namespace create LOGS
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[observability]
+enabled = true
+
+# Secrets (never commit): set with
+#   npx wrangler secret put ANTHROPIC_API_KEY
+#   npx wrangler secret put APP_TOKEN
